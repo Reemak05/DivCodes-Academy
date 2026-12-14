@@ -1,4 +1,4 @@
-*# DivCodes Academy
+# DivCodes Academy
 ### Academy Management & Student Learning Platform
 
 A web-based academy platform designed to bring course management and student learning experiences together. DivCodes Academy combines an administrative dashboard with a student-facing website, supported by PHP and MySQL database integration.
@@ -282,4 +282,4 @@ GitHub: [@Reemak05](https://github.com/Reemak05)
   <strong>DivCodes Academy</strong>
   <br/>
   <em>Connecting Education, Technology, and Opportunity.</em>
-</p>**
+</p>
