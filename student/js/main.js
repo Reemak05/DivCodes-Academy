@@ -55,7 +55,7 @@ function initializeNavbar() {
     });
 
     // Update active navigation link
-    const currentPage = window.location.pathname.split("/").pop() || "index.html";
+    const currentPage = window.location.pathname.split("/").pop() || "index.php";
 
     navLinks.forEach(link => {
 

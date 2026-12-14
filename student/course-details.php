@@ -1,3 +1,68 @@
+<?php
+
+require_once __DIR__ . '/../config/database.php';
+
+// Escape output safely
+function h($value)
+{
+    return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+}
+
+// Convert text separated by new lines into an array
+function getItems($value)
+{
+    if (empty($value)) {
+        return [];
+    }
+
+    return array_filter(
+        array_map('trim', preg_split('/\r\n|\r|\n/', $value))
+    );
+}
+
+// Get course ID from URL
+$courseId = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
+
+$course = null;
+
+if ($courseId) {
+
+    $stmt = $conn->prepare("
+        SELECT
+            c.course_id,
+            c.title,
+            c.level,
+            c.duration,
+            c.price,
+            c.description,
+            c.image,
+            c.about_course,
+            c.what_you_will_learn,
+            c.requirements,
+            cat.categories_name
+        FROM courses c
+        INNER JOIN categories cat
+            ON c.category_id = cat.categories_id
+        WHERE c.course_id = :id
+          AND c.status = 'Active'
+          AND cat.categories_status = 'Active'
+        LIMIT 1
+    ");
+
+    $stmt->execute(['id' => $courseId]);
+
+    $course = $stmt->fetch();
+}
+
+if (!$course) {
+    http_response_code(404);
+}
+
+$learningOutcomes = getItems($course['what_you_will_learn'] ?? '');
+$requirements = getItems($course['requirements'] ?? '');
+
+?>
+
 
 <!DOCTYPE html>
 <html lang="en">
@@ -49,12 +114,12 @@
             </a>
 
             <button class="navbar-toggler border-0 shadow-none"
-                    type="button"
-                    data-bs-toggle="collapse"
-                    data-bs-target="#mainNavbar"
-                    aria-controls="mainNavbar"
-                    aria-expanded="false"
-                    aria-label="Toggle navigation">
+                type="button"
+                data-bs-toggle="collapse"
+                data-bs-target="#mainNavbar"
+                aria-controls="mainNavbar"
+                aria-expanded="false"
+                aria-label="Toggle navigation">
 
                 <span class="navbar-toggler-icon"></span>
 
@@ -65,24 +130,24 @@
                 <ul class="navbar-nav mx-auto gap-lg-3">
 
                     <li class="nav-item">
-                        <a class="nav-link" href="index.html">Home</a>
+                        <a class="nav-link" href="index.php">Home</a>
                     </li>
 
                     <li class="nav-item">
-                        <a class="nav-link active" href="courses.html">Courses</a>
+                        <a class="nav-link active" href="courses.php">Courses</a>
                     </li>
 
                     <li class="nav-item">
-                        <a class="nav-link" href="my-courses.html">My Learning</a>
+                        <a class="nav-link" href="my-courses.php">My Learning</a>
                     </li>
 
                     <li class="nav-item">
-                        <a class="nav-link" href="contact.html">Contact</a>
+                        <a class="nav-link" href="contact.php">Contact</a>
                     </li>
 
                 </ul>
 
-                <a href="register.html" class="btn btn-primary-custom mt-3 mt-lg-0">
+                <a href="register.php" class="btn btn-primary-custom mt-3 mt-lg-0">
 
                     Get Started
 
@@ -108,11 +173,11 @@
                 <ol class="breadcrumb mb-0">
 
                     <li class="breadcrumb-item">
-                        <a href="index.html">Home</a>
+                        <a href="index.php">Home</a>
                     </li>
 
                     <li class="breadcrumb-item">
-                        <a href="courses.html">Courses</a>
+                        <a href="courses.php">Courses</a>
                     </li>
 
                     <li class="breadcrumb-item active" aria-current="page" id="breadcrumbCourse">
@@ -141,21 +206,15 @@
                 <div class="col-lg-7">
 
                     <span class="details-category" id="courseCategory">
-
-                        Development
-
+                        <?= h($course['categories_name']) ?>
                     </span>
 
                     <h1 class="details-title mt-4" id="courseTitle">
-
-                        Loading course...
-
+                        <?= h($course['title']) ?>
                     </h1>
 
                     <p class="details-description mt-4" id="courseDescription">
-
-                        Please wait while we load the course information.
-
+                        <?= h($course['description']) ?>
                     </p>
 
 
@@ -171,7 +230,9 @@
 
                                 <span>Duration</span>
 
-                                <strong id="courseDuration">--</strong>
+                                <strong id="courseDuration">
+                                    <?= h($course['duration']) ?>
+                                </strong>
 
                             </div>
 
@@ -186,7 +247,9 @@
 
                                 <span>Level</span>
 
-                                <strong id="courseLevel">--</strong>
+                                <strong id="courseLevel">
+                                    <?= h($course['level']) ?>
+                                </strong>
 
                             </div>
 
@@ -218,7 +281,7 @@
 
                     </a>
 
-                    <a href="courses.html" class="back-link ms-3">
+                    <a href="courses.php" class="back-link ms-3">
 
                         <i class="bi bi-arrow-left me-1"></i>
 
@@ -235,12 +298,13 @@
 
                     <div class="details-image-wrapper">
 
-                        <img
-                            src=""
-                            alt=""
-                            id="courseImage"
-                            class="details-image"
-                        >
+                        <?php if (!empty($course['image'])): ?>
+                            <img
+                                src="../<?= h($course['image']) ?>"
+                                alt="<?= h($course['title']) ?>"
+                                id="courseImage"
+                                class="details-image">
+                        <?php endif; ?>
 
                         <div class="image-caption">
 
@@ -285,18 +349,27 @@
 
                         </h2>
 
-                        <p class="details-text mt-3">
 
-                            By the end of this course, you will have
-                            developed practical skills and a better
-                            understanding of the subject.
-
-                        </p>
 
 
                         <div class="learning-outcomes mt-4" id="learningOutcomes">
 
-                            <!-- JavaScript inserts learning outcomes here -->
+                            <?php if (!empty($learningOutcomes)): ?>
+
+                                <?php foreach ($learningOutcomes as $outcome): ?>
+
+                                    <div class="outcome-item">
+                                        <i class="bi bi-check-circle-fill"></i>
+                                        <span><?= h($outcome) ?></span>
+                                    </div>
+
+                                <?php endforeach; ?>
+
+                            <?php else: ?>
+
+                                <p>No learning outcomes added yet.</p>
+
+                            <?php endif; ?>
 
                         </div>
 
@@ -317,7 +390,22 @@
 
                         <div class="requirements-list mt-4" id="courseRequirements">
 
-                            <!-- JavaScript inserts requirements here -->
+                            <?php if (!empty($requirements)): ?>
+
+                                <?php foreach ($requirements as $requirement): ?>
+
+                                    <div class="requirement-item">
+                                        <i class="bi bi-check2"></i>
+                                        <span><?= h($requirement) ?></span>
+                                    </div>
+
+                                <?php endforeach; ?>
+
+                            <?php else: ?>
+
+                                <p>No specific requirements added yet.</p>
+
+                            <?php endif; ?>
 
                         </div>
 
@@ -337,9 +425,7 @@
                         </h2>
 
                         <p class="details-text mt-3" id="longDescription">
-
-                            <!-- JavaScript inserts detailed description here -->
-
+                            <?= nl2br(h($course['about_course'] ?? '')) ?>
                         </p>
 
                     </div>
@@ -377,7 +463,9 @@
 
                                 <span>Course duration</span>
 
-                                <strong id="sidebarDuration">--</strong>
+                                <strong id="sidebarDuration">
+                                    <?= h($course['duration']) ?>
+                                </strong>
 
                             </div>
 
@@ -387,7 +475,9 @@
 
                                 <span>Difficulty</span>
 
-                                <strong id="sidebarLevel">--</strong>
+                                <strong id="sidebarLevel">
+                                    <?= h($course['level']) ?>
+                                </strong>
 
                             </div>
 
@@ -451,7 +541,7 @@
 
             </p>
 
-            <a href="courses.html" class="btn btn-light btn-lg">
+            <a href="courses.php" class="btn btn-light btn-lg">
 
                 Explore More Courses
 
@@ -474,7 +564,7 @@
 
                 <div class="col-lg-4">
 
-                    <a href="index.html" class="footer-brand">
+                    <a href="index.php" class="footer-brand">
 
                         <i class="bi bi-code-slash"></i>
 
@@ -515,10 +605,10 @@
 
                     <ul class="footer-links">
 
-                        <li><a href="index.html">Home</a></li>
-                        <li><a href="courses.html">Courses</a></li>
-                        <li><a href="my-courses.html">My Learning</a></li>
-                        <li><a href="register.html">Contact</a></li>
+                        <li><a href="index.php">Home</a></li>
+                        <li><a href="courses.php">Courses</a></li>
+                        <li><a href="my-courses.php">My Learning</a></li>
+                        <li><a href="register.php">Contact</a></li>
 
                     </ul>
 
@@ -531,10 +621,10 @@
 
                     <ul class="footer-links">
 
-                        <li><a href="courses.html">Development</a></li>
-                        <li><a href="courses.html">Programming</a></li>
-                        <li><a href="courses.html">Data Analytics</a></li>
-                        <li><a href="courses.html">Cybersecurity</a></li>
+                        <li><a href="courses.php">Development</a></li>
+                        <li><a href="courses.php">Programming</a></li>
+                        <li><a href="courses.php">Data Analytics</a></li>
+                        <li><a href="courses.php">Cybersecurity</a></li>
 
                     </ul>
 
@@ -552,7 +642,7 @@
 
                     </p>
 
-                    <a href="register.html" class="footer-contact-link">
+                    <a href="register.php" class="footer-contact-link">
 
                         Get in touch
 
@@ -588,11 +678,8 @@
 
     <!-- Shared JS -->
 
-    <script src="js/main.js"></script>
+    <script src="js/app.js"></script>
 
-    <!-- Course Details JS -->
-
-    <script src="js/course-details.js"></script>
 
 </body>
 
