@@ -14,7 +14,7 @@ document.addEventListener("DOMContentLoaded", () => {
     initializeCurrentYear();
     initializeSmoothScroll();
     initializeImageFallback();
-
+    initializeRegistrationForm();
 });
 
 
@@ -405,5 +405,186 @@ function initializeCourseFilters() {
 
     // Initial filtering
     filterCourses();
+
+}
+
+
+
+
+// Registeration Page functionality, including form validation and submission handling.
+
+function initializeRegistrationForm() {
+
+    const form = document.getElementById("registrationForm");
+
+    // Only execute on the registration page
+    if (!form) return;
+
+    const fullName = document.getElementById("fullName");
+    const email = document.getElementById("email");
+    const phone = document.getElementById("phone");
+    const course = document.getElementById("selectedCourse");
+    const message = document.getElementById("message");
+    const terms = document.getElementById("terms");
+    const messageCount = document.getElementById("messageCount");
+
+    // Message character counter
+    function updateMessageCounter() {
+        if (message && messageCount) {
+            messageCount.textContent = message.value.length;
+        }
+    }
+
+    if (message) {
+        message.setAttribute("maxlength", "500");
+        updateMessageCounter();
+        message.addEventListener("input", updateMessageCounter);
+    }
+
+    // Validate one field
+    function validateField(field, submitting = false) {
+
+        if (!field) return true;
+
+        const value = field.value.trim();
+        let valid = true;
+
+        if (field.id === "fullName") {
+            valid = value.length >= 3 && value.length <= 80;
+        }
+
+        if (field.id === "email") {
+            valid = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value);
+        }
+
+        if (field.id === "phone") {
+
+            // Phone can remain empty until the student submits
+            if (value === "" && !submitting) {
+                field.classList.remove("is-valid", "is-invalid");
+                return true;
+            }
+
+            const digits = value.replace(/\D/g, "");
+
+            valid =
+                value !== "" &&
+                /^[+\d\s().-]+$/.test(value) &&
+                digits.length >= 7 &&
+                digits.length <= 15;
+        }
+
+        if (field.id === "selectedCourse") {
+            valid = field.value !== "";
+        }
+
+        if (field.id === "message") {
+            valid = value.length <= 500;
+        }
+
+        field.classList.remove("is-valid", "is-invalid");
+        field.classList.add(valid ? "is-valid" : "is-invalid");
+
+        return valid;
+    }
+
+    // Live validation
+    [fullName, email, phone, course, message].forEach(field => {
+
+        if (!field) return;
+
+        field.addEventListener("blur", () => {
+            validateField(field);
+        });
+
+        field.addEventListener("input", () => {
+            if (field.classList.contains("is-invalid")) {
+                validateField(field);
+            }
+        });
+
+        field.addEventListener("change", () => {
+            if (field.classList.contains("is-invalid")) {
+                validateField(field);
+            }
+        });
+    });
+
+    // Validate the form before submitting to PHP
+    form.addEventListener("submit", event => {
+
+        let isValid = true;
+
+        [fullName, email, phone, course, message].forEach(field => {
+
+            if (!validateField(field, true)) {
+                isValid = false;
+            }
+        });
+
+        // Terms checkbox is required
+        if (terms && !terms.checked) {
+            terms.classList.add("is-invalid");
+            isValid = false;
+        } else if (terms) {
+            terms.classList.remove("is-invalid");
+        }
+
+        form.classList.add("was-validated");
+
+        if (!isValid) {
+            event.preventDefault();
+
+            const firstInvalid = form.querySelector(".is-invalid");
+
+            if (firstInvalid) {
+                firstInvalid.focus();
+            }
+        }
+
+        // If valid, the form submits normally to PHP.
+    });
+
+    // Remove checkbox error when checked
+    if (terms) {
+        terms.addEventListener("change", () => {
+            terms.classList.toggle("is-invalid", !terms.checked);
+        });
+    }
+}
+
+
+
+
+
+//Course page functionality, including course image fallback functionality to handle broken images and provide a user-friendly experience.
+
+
+document.addEventListener("DOMContentLoaded", () => {
+
+    initializeCourseImages();
+
+});
+
+
+//Course images fallback functionality to handle broken images and provide a user-friendly experience
+
+function initializeCourseImages() {
+
+    const courseImages = document.querySelectorAll(
+        ".registered-course-image"
+    );
+
+    courseImages.forEach(image => {
+
+        image.addEventListener("error", () => {
+
+            image.classList.add("image-error");
+
+            image.alt = "Course image unavailable";
+
+        });
+
+    });
 
 }

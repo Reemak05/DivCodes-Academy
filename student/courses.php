@@ -532,7 +532,7 @@ try {
 
                 </div>
 
-                <a href="register.php" class="btn btn-primary-custom">
+                <a href="contact.php" class="btn btn-primary-custom">
 
                     Talk to Us
 

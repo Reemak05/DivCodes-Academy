@@ -1,3 +1,62 @@
+<?php
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/auth.php';
+
+// Only logged-in students can access this page
+requireRole('student');
+
+// Find the logged-in student's ID
+$stmt = $conn->prepare("
+    SELECT student_id
+    FROM students
+    WHERE user_id = :user_id
+    LIMIT 1
+");
+
+$stmt->execute([
+    'user_id' => $_SESSION['user_id']
+]);
+
+$studentId = $stmt->fetchColumn();
+
+if (!$studentId) {
+    die("Student information not found.");
+}
+
+// Get this student's registered courses
+$stmt = $conn->prepare("
+    SELECT
+        r.registration_id,
+        r.registration_status,
+        r.registration_date,
+        c.title,
+        c.level,
+        c.duration,
+        c.image,
+        cat.categories_name
+    FROM registrations r
+    INNER JOIN courses c
+        ON r.course_id = c.course_id
+    INNER JOIN categories cat
+        ON c.category_id = cat.categories_id
+    WHERE r.student_id = :student_id
+    ORDER BY r.registration_date DESC
+");
+
+$stmt->execute([
+    'student_id' => $studentId
+]);
+
+$myCourses = $stmt->fetchAll();
+
+// Dashboard statistics
+$totalCourses = count($myCourses);
+
+$latestRegistration = $totalCourses > 0
+    ? date('d M Y', strtotime($myCourses[0]['registration_date']))
+    : '--';
+?>
+
 <!DOCTYPE html>
 <html lang="en">
 
@@ -25,8 +84,6 @@
     <!-- Main CSS -->
     <link rel="stylesheet" href="css/style.css">
 
-    <!-- Dashboard CSS -->
-    <link rel="stylesheet" href="css/my-courses.css">
 
 </head>
 
@@ -53,12 +110,12 @@
 
 
             <button class="navbar-toggler border-0 shadow-none"
-                    type="button"
-                    data-bs-toggle="collapse"
-                    data-bs-target="#mainNavbar"
-                    aria-controls="mainNavbar"
-                    aria-expanded="false"
-                    aria-label="Toggle navigation">
+                type="button"
+                data-bs-toggle="collapse"
+                data-bs-target="#mainNavbar"
+                aria-controls="mainNavbar"
+                aria-expanded="false"
+                aria-label="Toggle navigation">
 
                 <span class="navbar-toggler-icon"></span>
 
@@ -70,24 +127,24 @@
                 <ul class="navbar-nav mx-auto gap-lg-3">
 
                     <li class="nav-item">
-                        <a class="nav-link" href="index.html">Home</a>
+                        <a class="nav-link" href="index.php">Home</a>
                     </li>
 
                     <li class="nav-item">
-                        <a class="nav-link" href="courses.html">Courses</a>
+                        <a class="nav-link" href="courses.php">Courses</a>
                     </li>
 
                     <li class="nav-item">
-                        <a class="nav-link active" href="my-courses.html">My Learning</a>
+                        <a class="nav-link active" href="my-courses.php">My Learning</a>
                     </li>
 
                     <li class="nav-item">
-                        <a class="nav-link" href="contact.html">Contact</a>
+                        <a class="nav-link" href="contact.php">Contact</a>
                     </li>
 
                 </ul>
 
-                <a href="courses.html" class="btn btn-primary-custom mt-3 mt-lg-0">
+                <a href="courses.php" class="btn btn-primary-custom mt-3 mt-lg-0">
 
                     Explore Courses
 
@@ -178,7 +235,7 @@
 
                             <span>Registered Courses</span>
 
-                            <h3 id="totalCourses">0</h3>
+                            <h3><?= $totalCourses ?></h3>
 
                         </div>
 
@@ -201,7 +258,7 @@
 
                             <span>Latest Registration</span>
 
-                            <h3 id="latestRegistration">--</h3>
+                            <h3><?= htmlspecialchars($latestRegistration, ENT_QUOTES, 'UTF-8') ?></h3>
 
                         </div>
 
@@ -259,45 +316,113 @@
             </div>
 
 
+
             <!-- COURSE LIST -->
 
             <div id="myCoursesContainer" class="row g-4">
 
-                <!-- JavaScript dynamically inserts registered courses -->
+                <?php if ($totalCourses > 0): ?>
+
+                    <?php foreach ($myCourses as $course): ?>
+
+                        <div class="col-md-6 col-lg-4">
+
+                            <article class="registered-course-card">
+
+                                <?php if (!empty($course['image'])): ?>
+                                    <img
+                                        src="../<?= htmlspecialchars($course['image'], ENT_QUOTES, 'UTF-8') ?>"
+                                        alt="<?= htmlspecialchars($course['title'], ENT_QUOTES, 'UTF-8') ?>"
+                                        class="registered-course-image">
+                                <?php endif; ?>
+
+                                <div class="registered-course-content">
+
+                                    <span class="registered-course-category">
+                                        <?= htmlspecialchars($course['categories_name'], ENT_QUOTES, 'UTF-8') ?>
+                                    </span>
+
+                                    <h3>
+                                        <?= htmlspecialchars($course['title'], ENT_QUOTES, 'UTF-8') ?>
+                                    </h3>
+
+                                    <div class="registered-course-meta">
+
+                                        <span>
+                                            <i class="bi bi-clock"></i>
+                                            <?= htmlspecialchars($course['duration'], ENT_QUOTES, 'UTF-8') ?>
+                                        </span>
+
+                                        <span>
+                                            <i class="bi bi-bar-chart"></i>
+                                            <?= htmlspecialchars($course['level'], ENT_QUOTES, 'UTF-8') ?>
+                                        </span>
+
+                                    </div>
+
+                                    <span class="registration-date">
+                                        <i class="bi bi-calendar3 me-1"></i>
+                                        Registered:
+                                        <?= date('d M Y', strtotime($course['registration_date'])) ?>
+                                    </span>
+
+                                    <div class="mt-3">
+                                        <strong>Registration Status:</strong>
+
+                                        <?php
+                                        $statusClass = 'bg-warning text-dark';
+
+                                        if ($course['registration_status'] === 'Approved') {
+                                            $statusClass = 'bg-success';
+                                        } elseif ($course['registration_status'] === 'Rejected') {
+                                            $statusClass = 'bg-danger';
+                                        }
+                                        ?>
+
+                                        <span class="badge <?= $statusClass ?>">
+                                            <?= htmlspecialchars($course['registration_status'], ENT_QUOTES, 'UTF-8') ?>
+                                        </span>
+                                    </div>
+
+                                </div>
+
+                            </article>
+
+                        </div>
+
+                    <?php endforeach; ?>
+
+                <?php endif; ?>
 
             </div>
 
 
             <!-- EMPTY STATE -->
 
-            <div id="emptyState" class="empty-state d-none">
+            <?php if ($totalCourses === 0): ?>
 
-                <div class="empty-icon">
+                <div id="emptyState" class="empty-state">
 
-                    <i class="bi bi-journal-plus"></i>
+                    <div class="empty-icon">
+                        <i class="bi bi-journal-plus"></i>
+                    </div>
+
+                    <h3>Your learning journey starts here.</h3>
+
+                    <p>
+                        You haven't registered for any courses yet.
+                        Explore our learning library and find a course
+                        that matches your interests.
+                    </p>
+
+                    <a href="courses.php" class="btn btn-primary-custom">
+                        Explore Courses
+                        <i class="bi bi-arrow-up-right ms-2"></i>
+                    </a>
 
                 </div>
 
-                <h3>Your learning journey starts here.</h3>
-
-                <p>
-
-                    You haven't registered for any courses yet.
-                    Explore our learning library and find a course
-                    that matches your interests.
-
-                </p>
-
-                <a href="courses.html" class="btn btn-primary-custom">
-
-                    Explore Courses
-
-                    <i class="bi bi-arrow-up-right ms-2"></i>
-
-                </a>
-
-            </div>
-
+            <?php endif; ?>
 
         </div>
 
@@ -336,7 +461,7 @@
 
                 <div class="col-lg-4 text-lg-end">
 
-                    <a href="courses.html" class="btn btn-light btn-lg">
+                    <a href="courses.php" class="btn btn-light btn-lg">
 
                         Discover Courses
 
@@ -363,7 +488,7 @@
 
                 <div class="col-lg-4">
 
-                    <a href="index.html" class="footer-brand">
+                    <a href="index.php" class="footer-brand">
 
                         <i class="bi bi-code-slash"></i>
 
@@ -404,10 +529,10 @@
 
                     <ul class="footer-links">
 
-                        <li><a href="index.html">Home</a></li>
-                        <li><a href="courses.html">Courses</a></li>
-                        <li><a href="my-courses.html">My Learning</a></li>
-                        <li><a href="register.html">Contact</a></li>
+                        <li><a href="index.php">Home</a></li>
+                        <li><a href="courses.php">Courses</a></li>
+                        <li><a href="my-courses.php">My Learning</a></li>
+                        <li><a href="register.php">Contact</a></li>
 
                     </ul>
 
@@ -420,10 +545,10 @@
 
                     <ul class="footer-links">
 
-                        <li><a href="courses.html">Development</a></li>
-                        <li><a href="courses.html">Programming</a></li>
-                        <li><a href="courses.html">Data Analytics</a></li>
-                        <li><a href="courses.html">Cybersecurity</a></li>
+                        <li><a href="courses.php">Development</a></li>
+                        <li><a href="courses.php">Programming</a></li>
+                        <li><a href="courses.php">Data Analytics</a></li>
+                        <li><a href="courses.php">Cybersecurity</a></li>
 
                     </ul>
 
@@ -441,7 +566,7 @@
 
                     </p>
 
-                    <a href="register.html" class="footer-contact-link">
+                    <a href="register.php" class="footer-contact-link">
 
                         Get in touch
 
@@ -469,76 +594,12 @@
 
     </footer>
 
-
-    <!-- ================= REMOVE COURSE MODAL ================= -->
-
-    <div class="modal fade" id="removeCourseModal" tabindex="-1"
-         aria-labelledby="removeCourseTitle" aria-hidden="true">
-
-        <div class="modal-dialog modal-dialog-centered">
-
-            <div class="modal-content remove-modal">
-
-                <div class="modal-body text-center p-4">
-
-                    <div class="remove-modal-icon">
-
-                        <i class="bi bi-trash3"></i>
-
-                    </div>
-
-                    <h5 id="removeCourseTitle" class="mt-3">
-
-                        Remove this course?
-
-                    </h5>
-
-                    <p class="text-muted">
-
-                        This will remove the course from your local learning list.
-
-                    </p>
-
-                    <div class="d-flex justify-content-center gap-2 mt-4">
-
-                        <button type="button"
-                                class="btn btn-outline-dark-custom"
-                                data-bs-dismiss="modal">
-
-                            Cancel
-
-                        </button>
-
-                        <button type="button"
-                                class="btn btn-danger"
-                                id="confirmRemoveButton">
-
-                            Remove Course
-
-                        </button>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    </div>
-
-
     <!-- Bootstrap JavaScript -->
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
-    <!-- Shared JavaScript -->
 
-    <script src="js/main.js"></script>
-
-    <!-- Dashboard JavaScript -->
-
-    <script src="js/my-courses.js"></script>
+    <script src="js/app.js"></script>
 
 </body>
 

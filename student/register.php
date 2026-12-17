@@ -1,3 +1,176 @@
+<?php
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/auth.php';
+
+// Only logged-in students can access this page
+requireRole('student');
+
+// Get the logged-in student's information
+$stmt = $conn->prepare("
+    SELECT
+        u.email,
+        u.username,
+        s.full_name,
+        s.phone
+    FROM users u
+    LEFT JOIN students s ON u.user_id = s.user_id
+    WHERE u.user_id = :user_id
+    LIMIT 1
+");
+
+$stmt->execute([
+    'user_id' => $_SESSION['user_id']
+]);
+
+$student = $stmt->fetch();
+
+if (!$student) {
+    die('Student information not found.');
+}
+
+// Store student information
+$studentName = !empty($student['full_name'])
+    ? $student['full_name']
+    : $student['username'];
+
+$studentEmail = $student['email'];
+$studentPhone = $student['phone'] ?? '';
+
+// Get selected course ID from URL
+$courseId = filter_input(INPUT_GET, 'course_id', FILTER_VALIDATE_INT);
+
+$selectedCourse = null;
+
+if ($courseId) {
+    $stmt = $conn->prepare("
+        SELECT c.course_id, c.title
+        FROM courses c
+        INNER JOIN categories cat
+            ON c.category_id = cat.categories_id
+        WHERE c.course_id = :course_id
+          AND c.status = 'Active'
+          AND cat.categories_status = 'Active'
+        LIMIT 1
+    ");
+
+    $stmt->execute([
+        'course_id' => $courseId
+    ]);
+
+    $selectedCourse = $stmt->fetch();
+}
+
+
+// Registration messages
+$registrationError = "";
+$registrationSuccess = false;
+
+// Handle form submission
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
+    $submittedCourseId = filter_input(
+        INPUT_POST,
+        'selectedCourse',
+        FILTER_VALIDATE_INT
+    );
+
+    $fullName = trim($_POST['fullName'] ?? '');
+    $email = trim($_POST['email'] ?? '');
+    $phone = trim($_POST['phone'] ?? '');
+    $termsAccepted = isset($_POST['terms']);
+
+    // Validate submitted information
+    if (
+        strlen($fullName) < 3 ||
+        strlen($fullName) > 80
+    ) {
+        $registrationError = "Please enter a valid full name.";
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $registrationError = "Please enter a valid email address.";
+    } elseif (
+        !preg_match('/^[+\d\s().-]+$/', $phone) ||
+        strlen(preg_replace('/\D/', '', $phone)) < 7 ||
+        strlen(preg_replace('/\D/', '', $phone)) > 15
+    ) {
+        $registrationError = "Please enter a valid phone number.";
+    } elseif (!$termsAccepted) {
+        $registrationError = "Please accept the agreement.";
+    } elseif (
+        !$selectedCourse ||
+        !$submittedCourseId ||
+        $submittedCourseId != $courseId
+    ) {
+        $registrationError = "Invalid course selection.";
+    } else {
+
+        try {
+            // Find the student's database ID
+            $stmt = $conn->prepare("
+                SELECT student_id
+                FROM students
+                WHERE user_id = :user_id
+                LIMIT 1
+            ");
+
+            $stmt->execute([
+                'user_id' => $_SESSION['user_id']
+            ]);
+
+            $studentId = $stmt->fetchColumn();
+
+            if (!$studentId) {
+                $registrationError = "Student account not found.";
+            } else {
+
+                // Check for an existing registration
+                $stmt = $conn->prepare("
+                    SELECT registration_id
+                    FROM registrations
+                    WHERE student_id = :student_id
+                      AND course_id = :course_id
+                    LIMIT 1
+                ");
+
+                $stmt->execute([
+                    'student_id' => $studentId,
+                    'course_id' => $submittedCourseId
+                ]);
+
+                if ($stmt->fetch()) {
+                    $registrationError =
+                        "You have already registered for this course.";
+                } else {
+
+                    // Save the new registration
+                    $stmt = $conn->prepare("
+                        INSERT INTO registrations
+                            (student_id, course_id, registration_status)
+                        VALUES
+                            (:student_id, :course_id, 'Pending')
+                    ");
+
+                    $stmt->execute([
+                        'student_id' => $studentId,
+                        'course_id' => $submittedCourseId
+                    ]);
+
+                    $registrationSuccess = true;
+                }
+            }
+        } catch (PDOException $e) {
+            error_log($e->getMessage());
+
+            if ($e->getCode() === '23000') {
+                $registrationError =
+                    "You have already registered for this course.";
+            } else {
+                $registrationError =
+                    "Something went wrong. Please try again.";
+            }
+        }
+    }
+}
+?>
 <!DOCTYPE html>
 <html lang="en">
 
@@ -36,7 +209,7 @@
 
         <div class="container">
 
-            <a class="navbar-brand d-flex align-items-center gap-2" href="index.html">
+            <a class="navbar-brand d-flex align-items-center gap-2" href="index.php">
 
                 <span class="brand-icon">
                     <i class="bi bi-code-slash"></i>
@@ -50,12 +223,12 @@
 
 
             <button class="navbar-toggler border-0 shadow-none"
-                    type="button"
-                    data-bs-toggle="collapse"
-                    data-bs-target="#mainNavbar"
-                    aria-controls="mainNavbar"
-                    aria-expanded="false"
-                    aria-label="Toggle navigation">
+                type="button"
+                data-bs-toggle="collapse"
+                data-bs-target="#mainNavbar"
+                aria-controls="mainNavbar"
+                aria-expanded="false"
+                aria-label="Toggle navigation">
 
                 <span class="navbar-toggler-icon"></span>
 
@@ -67,24 +240,24 @@
                 <ul class="navbar-nav mx-auto gap-lg-3">
 
                     <li class="nav-item">
-                        <a class="nav-link" href="index.html">Home</a>
+                        <a class="nav-link" href="index.php">Home</a>
                     </li>
 
                     <li class="nav-item">
-                        <a class="nav-link" href="courses.html">Courses</a>
+                        <a class="nav-link" href="courses.php">Courses</a>
                     </li>
 
                     <li class="nav-item">
-                        <a class="nav-link" href="my-courses.html">My Learning</a>
+                        <a class="nav-link" href="my-courses.php">My Learning</a>
                     </li>
 
                     <li class="nav-item">
-                        <a class="nav-link active" href="contact.html">Contact</a>
+                        <a class="nav-link active" href="contact.php">Contact</a>
                     </li>
 
                 </ul>
 
-                <a href="courses.html" class="btn btn-primary-custom mt-3 mt-lg-0">
+                <a href="courses.php" class="btn btn-primary-custom mt-3 mt-lg-0">
 
                     Explore Courses
 
@@ -276,45 +449,38 @@
 
                         <!-- Success Message -->
 
-                        <div id="successMessage"
-                             class="alert alert-success d-none"
-                             role="status"
-                             aria-live="polite">
+                        <?php if ($registrationSuccess): ?>
 
-                            <div class="d-flex align-items-start gap-3">
+                            <div class="alert alert-success" role="status">
+                                <h5 class="alert-heading">
+                                    Registration successful!
+                                </h5>
 
-                                <i class="bi bi-check-circle-fill fs-4"></i>
+                                <p class="mb-0">
+                                    Your registration has been submitted successfully.
+                                    Your status is Pending until an administrator reviews it.
+                                </p>
 
-                                <div>
-
-                                    <h5 class="alert-heading">
-                                        Registration successful!
-                                    </h5>
-
-                                    <p class="mb-0" id="successText">
-
-                                        Welcome to DivCodes Academy.
-
-                                    </p>
-
-                                    <a href="my-courses.html" class="alert-link">
-
-                                        View My Courses
-
-                                        <i class="bi bi-arrow-right"></i>
-
-                                    </a>
-
-                                </div>
-
+                                <a href="my-courses.php" class="alert-link">
+                                    View My Courses
+                                </a>
                             </div>
 
-                        </div>
+                        <?php elseif (!empty($registrationError)): ?>
 
+                            <div class="alert alert-danger" role="alert">
+                                <?= htmlspecialchars($registrationError, ENT_QUOTES, 'UTF-8') ?>
+                            </div>
+
+                        <?php endif; ?>
 
                         <!-- Registration Form -->
 
-                        <form id="registrationForm" novalidate>
+                        <form
+                            id="registrationForm"
+                            action="register.php?course_id=<?= (int) $selectedCourse['course_id'] ?>"
+                            method="POST"
+                            novalidate>
 
                             <!-- Full Name -->
 
@@ -331,12 +497,7 @@
                                     id="fullName"
                                     name="fullName"
                                     class="form-control custom-input"
-                                    placeholder="Enter your full name"
-                                    autocomplete="name"
-                                    required
-                                    minlength="3"
-                                    maxlength="80"
-                                >
+                                    value="<?= htmlspecialchars($studentName, ENT_QUOTES, 'UTF-8') ?>">
 
                                 <div class="invalid-feedback">
 
@@ -362,10 +523,7 @@
                                     id="email"
                                     name="email"
                                     class="form-control custom-input"
-                                    placeholder="example@email.com"
-                                    autocomplete="email"
-                                    required
-                                >
+                                    value="<?= htmlspecialchars($studentEmail, ENT_QUOTES, 'UTF-8') ?>">
 
                                 <div class="invalid-feedback">
 
@@ -391,12 +549,7 @@
                                     id="phone"
                                     name="phone"
                                     class="form-control custom-input"
-                                    placeholder="+961 XX XXX XXX"
-                                    autocomplete="tel"
-                                    required
-                                    minlength="7"
-                                    maxlength="20"
-                                >
+                                    value="<?= htmlspecialchars($studentPhone, ENT_QUOTES, 'UTF-8') ?>">
 
                                 <div class="invalid-feedback">
 
@@ -421,38 +574,24 @@
                                     id="selectedCourse"
                                     name="selectedCourse"
                                     class="form-select custom-input"
-                                    required
-                                >
+                                    required>
+                                    <?php if ($selectedCourse): ?>
 
-                                    <option value="" selected disabled>
-                                        Choose a course
-                                    </option>
+                                        <option
+                                            value="<?= (int) $selectedCourse['course_id'] ?>"
+                                            selected>
+                                            <?= htmlspecialchars($selectedCourse['title'], ENT_QUOTES, 'UTF-8') ?>
+                                        </option>
 
-                                    <option value="web-development">
-                                        Web Development
-                                    </option>
+                                    <?php else: ?>
 
-                                    <option value="python">
-                                        Python Programming
-                                    </option>
+                                        <option value="" selected disabled>
+                                            Course unavailable. Please return to Courses.
+                                        </option>
 
-                                    <option value="data-analytics">
-                                        Data Analytics
-                                    </option>
-
-                                    <option value="ui-ux">
-                                        UI/UX Design
-                                    </option>
-
-                                    <option value="cybersecurity">
-                                        Cybersecurity Fundamentals
-                                    </option>
-
-                                    <option value="react">
-                                        React Development
-                                    </option>
-
+                                    <?php endif; ?>
                                 </select>
+
 
                                 <div class="invalid-feedback">
 
@@ -481,8 +620,7 @@
                                     class="form-control custom-input"
                                     rows="4"
                                     maxlength="500"
-                                    placeholder="Tell us about your learning goals or ask a question..."
-                                ></textarea>
+                                    placeholder="Tell us about your learning goals or ask a question..."></textarea>
 
                                 <div class="character-count">
 
@@ -493,40 +631,33 @@
                             </div>
 
 
-                            <!-- Terms -->
-
+                            <!-- Terms Agreement -->
                             <div class="form-check mb-4">
 
                                 <input
                                     class="form-check-input"
                                     type="checkbox"
                                     id="terms"
-                                    required
-                                >
+                                    name="terms"
+                                    value="1"
+                                    required>
 
                                 <label class="form-check-label" for="terms">
-
                                     I agree to submit my information
                                     for course registration. <span>*</span>
-
                                 </label>
 
                                 <div class="invalid-feedback">
-
                                     Please confirm before submitting.
-
                                 </div>
 
                             </div>
 
-
                             <!-- Submit -->
-
                             <button
                                 type="submit"
                                 id="submitButton"
-                                class="btn btn-primary-custom btn-lg w-100"
-                            >
+                                class="btn btn-primary-custom btn-lg w-100">
 
                                 Submit Registration
 
@@ -535,12 +666,13 @@
                             </button>
 
 
+
                             <p class="form-note text-center mt-3">
 
                                 <i class="bi bi-lock me-1"></i>
 
-                                Your information is stored locally in this browser
-                                for this demonstration.
+                                Your registration details will be sybmitted securely to DivCodes Academy. 
+                                We respect your privacy and will not share your information with third parties.
 
                             </p>
 
@@ -567,7 +699,7 @@
 
                 <div class="col-lg-4">
 
-                    <a href="index.html" class="footer-brand">
+                    <a href="index.php" class="footer-brand">
 
                         <i class="bi bi-code-slash"></i>
 
@@ -608,10 +740,10 @@
 
                     <ul class="footer-links">
 
-                        <li><a href="index.html">Home</a></li>
-                        <li><a href="courses.html">Courses</a></li>
-                        <li><a href="my-courses.html">My Learning</a></li>
-                        <li><a href="register.html">Contact</a></li>
+                        <li><a href="index.php">Home</a></li>
+                        <li><a href="courses.php">Courses</a></li>
+                        <li><a href="my-courses.php">My Learning</a></li>
+                        <li><a href="register.php">Contact</a></li>
 
                     </ul>
 
@@ -624,10 +756,10 @@
 
                     <ul class="footer-links">
 
-                        <li><a href="courses.html">Development</a></li>
-                        <li><a href="courses.html">Programming</a></li>
-                        <li><a href="courses.html">Data Analytics</a></li>
-                        <li><a href="courses.html">Cybersecurity</a></li>
+                        <li><a href="courses.php">Development</a></li>
+                        <li><a href="courses.php">Programming</a></li>
+                        <li><a href="courses.php">Data Analytics</a></li>
+                        <li><a href="courses.php">Cybersecurity</a></li>
 
                     </ul>
 
@@ -645,7 +777,7 @@
 
                     </p>
 
-                    <a href="register.html" class="footer-contact-link">
+                    <a href="register.php" class="footer-contact-link">
 
                         Get in touch
 
@@ -678,13 +810,9 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
-    <!-- Shared JavaScript -->
-
-    <script src="js/main.js"></script>
-
     <!-- Registration JavaScript -->
 
-    <script src="js/register.js"></script>
+    <script src="js/app.js"></script>
 
 </body>
 

@@ -1,7 +1,11 @@
 <?php
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/auth.php';
 
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
 // Escape output safely
 function h($value)
 {
@@ -494,12 +498,13 @@ $requirements = getItems($course['requirements'] ?? '');
                         </div>
 
 
-                        <a href="register.html" id="enrollButton" class="btn btn-primary-custom w-100 mt-4">
-
+                        <a
+                            href="register.php?course_id=<?= (int) $course['course_id'] ?>"
+                            id="enrollButton"
+                            class="btn btn-primary-custom w-100 mt-4">
                             Enroll Now
 
                             <i class="bi bi-arrow-up-right ms-2"></i>
-
                         </a>
 
 

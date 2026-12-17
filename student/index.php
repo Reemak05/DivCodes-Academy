@@ -109,7 +109,7 @@ try {
                 <ul class="navbar-nav mx-auto gap-lg-3">
 
                     <li class="nav-item">
-                        <a class="nav-link active" href="index.html">Home</a>
+                        <a class="nav-link active" href="index.php">Home</a>
                     </li>
 
                     <li class="nav-item">
@@ -129,7 +129,7 @@ try {
                 <!-- Navbar Buttons -->
                 <div class="d-flex flex-column flex-lg-row gap-2 mt-3 mt-lg-0">
 
-                    <a href="courses.html" class="btn btn-primary-custom">
+                    <a href="courses.php" class="btn btn-primary-custom">
                         Get Started
                         <i class="bi bi-arrow-up-right ms-1"></i>
                     </a>
@@ -181,7 +181,7 @@ try {
                     <!-- Hero Buttons -->
                     <div class="d-flex flex-wrap gap-3 mt-4">
 
-                        <a href="courses.html" class="btn btn-primary-custom btn-lg">
+                        <a href="courses.php" class="btn btn-primary-custom btn-lg">
 
                             Explore Courses
 
@@ -238,7 +238,7 @@ try {
                     <div class="hero-visual">
 
                         <img
-                            src="img/hero.avif"
+                            src="../img/hero.avif"
                             alt="Developer working on a computer"
                             class="hero-image">
 
@@ -367,7 +367,7 @@ try {
 
                 </div>
 
-                <a href="courses.html" class="text-link mt-3 mt-md-0">
+                <a href="courses.php" class="text-link mt-3 mt-md-0">
 
                     Explore all courses
 
@@ -476,7 +476,7 @@ try {
                             <div class="about-image-wrapper">
 
                                 <img
-                                    src="img/divcodes.avif"
+                                    src="../img/divcodes.avif"
                                     alt="People collaborating and learning together"
                                     class="about-image"
                                     loading="lazy">
@@ -571,7 +571,7 @@ try {
 
 
 
-                            <a href="courses.html" class="btn btn-primary-custom mt-4">
+                            <a href="courses.php" class="btn btn-primary-custom mt-4">
 
                                 Find Your Learning Path
 
@@ -680,10 +680,10 @@ try {
 
                             <ul class="footer-links">
 
-                                <li><a href="index.html">Home</a></li>
-                                <li><a href="courses.html">Courses</a></li>
+                                <li><a href="index.php">Home</a></li>
+                                <li><a href="courses.php">Courses</a></li>
                                 <li><a href="#about">About Us</a></li>
-                                <li><a href="my-courses.html">My Learning</a></li>
+                                <li><a href="my-courses.php">My Learning</a></li>
 
                             </ul>
 
@@ -697,10 +697,10 @@ try {
 
                             <ul class="footer-links">
 
-                                <li><a href="courses.html">Web Development</a></li>
-                                <li><a href="courses.html">Python</a></li>
-                                <li><a href="courses.html">Data Analytics</a></li>
-                                <li><a href="courses.html">Programming</a></li>
+                                <li><a href="courses.php">Web Development</a></li>
+                                <li><a href="courses.php">Python</a></li>
+                                <li><a href="courses.php">Data Analytics</a></li>
+                                <li><a href="courses.php">Programming</a></li>
 
                             </ul>
 
@@ -719,7 +719,7 @@ try {
 
                             </p>
 
-                            <a href="contact.html" class="footer-contact-link">
+                            <a href="contact.php" class="footer-contact-link">
 
                                 Get in touch
 

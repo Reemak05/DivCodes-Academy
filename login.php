@@ -66,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $_SESSION['name'] = $user['full_name'] ?? 'Student';
 
-                redirect('/DivCodes/student/welcome.php');
+                redirect('/DivCodes/student/index.php');
 
             } elseif ($user['role'] === 'admin') {
 
